@@ -31,7 +31,22 @@ class UserFactory extends Factory
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
             'is_member' => false,
+            'is_admin' => false,
         ];
+    }
+
+    public function member(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_member' => true,
+        ]);
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_admin' => true,
+        ]);
     }
 
     /**

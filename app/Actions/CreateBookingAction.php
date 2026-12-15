@@ -20,23 +20,26 @@ final class CreateBookingAction
 
     public function execute(BookingData $data, User $user): Booking
     {
-        $room = Room::findOrFail($data->roomId);
+        return DB::transaction(function () use ($data, $user): Booking {
+            // shortcut: SQLite ignores lockForUpdate(); on Postgres add EXCLUDE USING gist for schema-level safety.
+            $room = Room::query()->lockForUpdate()->findOrFail($data->roomId);
 
-        if (! $this->checkAvailability->execute($room, $data->startsAt, $data->endsAt)) {
-            throw new SlotUnavailableException('The room is not available for the requested slot.');
-        }
+            if (! $this->checkAvailability->execute($room, $data->startsAt, $data->endsAt)) {
+                throw new SlotUnavailableException('The room is not available for the requested slot.');
+            }
 
-        $price = $this->calculatePrice->execute(
-            new PricingContext($room, $data->startsAt, $data->endsAt, $user),
-        );
+            $price = $this->calculatePrice->execute(
+                new PricingContext($room, $data->startsAt, $data->endsAt, $user),
+            );
 
-        return DB::transaction(fn (): Booking => $room->bookings()->create([
-            'user_id' => $user->id,
-            'starts_at' => $data->startsAt,
-            'ends_at' => $data->endsAt,
-            'status' => BookingStatus::Confirmed,
-            'total_price_cents' => $price,
-            'notes' => $data->notes,
-        ]));
+            return $room->bookings()->create([
+                'user_id' => $user->id,
+                'starts_at' => $data->startsAt,
+                'ends_at' => $data->endsAt,
+                'status' => BookingStatus::Confirmed,
+                'total_price_cents' => $price,
+                'notes' => $data->notes,
+            ]);
+        });
     }
 }

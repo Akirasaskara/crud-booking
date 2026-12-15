@@ -15,6 +15,10 @@ final class CheckSlotAvailabilityAction
         CarbonImmutable $endsAt,
         ?int $ignoreBookingId = null,
     ): bool {
+        if (! $room->is_active) {
+            return false;
+        }
+
         if (! $this->withinOperatingHours($room, $startsAt, $endsAt)) {
             return false;
         }

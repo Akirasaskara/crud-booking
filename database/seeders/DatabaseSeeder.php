@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Room;
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -34,9 +33,6 @@ class DatabaseSeeder extends Seeder
             'hourly_rate_cents' => 50000,
         ]);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $this->call(AuthUserSeeder::class);
     }
 }
