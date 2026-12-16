@@ -111,4 +111,51 @@ class AuthApiTest extends TestCase
             ->assertJsonPath('user.is_member', false)
             ->assertJsonPath('user.is_admin', true);
     }
+
+    public function test_user_can_register_and_duplicate_email_is_rejected(): void
+    {
+        $this->postJson('/api/register', [
+            'name' => 'New User',
+            'email' => 'new@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'is_admin' => true,
+            'is_member' => true,
+        ])->assertCreated()
+            ->assertJsonStructure([
+                'token',
+                'user' => ['id', 'name', 'email', 'is_member', 'is_admin'],
+            ])
+            ->assertJsonPath('user.email', 'new@example.com')
+            ->assertJsonPath('user.is_member', false)
+            ->assertJsonPath('user.is_admin', false);
+
+        $this->postJson('/api/register', [
+            'name' => 'Duplicate',
+            'email' => 'new@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['email']);
+    }
+
+    public function test_login_is_rate_limited_after_five_attempts(): void
+    {
+        User::factory()->create([
+            'email' => 'throttled@example.com',
+            'password' => 'password',
+        ]);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/login', [
+                'email' => 'throttled@example.com',
+                'password' => 'wrong-password',
+            ])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/login', [
+            'email' => 'throttled@example.com',
+            'password' => 'wrong-password',
+        ])->assertTooManyRequests();
+    }
 }
