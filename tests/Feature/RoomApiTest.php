@@ -99,4 +99,89 @@ class RoomApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['date']);
     }
+
+    public function test_non_admin_cannot_create_update_or_delete_rooms(): void
+    {
+        $room = Room::factory()->create();
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/rooms', [
+            'name' => 'Forbidden Room',
+            'capacity' => 6,
+            'hourly_rate_cents' => 20000,
+            'opens_at' => '08:00:00',
+            'closes_at' => '20:00:00',
+        ])->assertForbidden();
+
+        $this->patchJson("/api/rooms/{$room->id}", ['name' => 'Updated'])->assertForbidden();
+        $this->deleteJson("/api/rooms/{$room->id}")->assertForbidden();
+    }
+
+    public function test_admin_can_create_update_and_delete_room_without_bookings(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $createResponse = $this->postJson('/api/rooms', [
+            'name' => 'Podcast Studio',
+            'capacity' => 4,
+            'hourly_rate_cents' => 25000,
+            'opens_at' => '09:00:00',
+            'closes_at' => '21:00:00',
+            'is_active' => true,
+        ])->assertCreated()
+            ->assertJsonPath('data.name', 'Podcast Studio')
+            ->assertJsonPath('data.hourly_rate_cents', 25000);
+
+        $roomId = $createResponse->json('data.id');
+
+        $this->patchJson("/api/rooms/{$roomId}", [
+            'name' => 'Podcast Studio Pro',
+            'capacity' => 6,
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'Podcast Studio Pro')
+            ->assertJsonPath('data.capacity', 6);
+
+        $this->deleteJson("/api/rooms/{$roomId}")
+            ->assertOk()
+            ->assertJson(['message' => 'Room deleted.']);
+
+        $this->assertDatabaseMissing('rooms', ['id' => $roomId]);
+    }
+
+    public function test_admin_cannot_delete_room_with_existing_bookings(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $room = Room::factory()->create();
+        Booking::factory()->create(['room_id' => $room->id]);
+
+        $this->deleteJson("/api/rooms/{$room->id}")
+            ->assertUnprocessable()
+            ->assertJson(['message' => 'Room cannot be deleted because it has existing bookings.']);
+
+        $this->assertDatabaseHas('rooms', ['id' => $room->id]);
+    }
+
+    public function test_rooms_index_supports_filtering_and_pagination(): void
+    {
+        Room::factory()->create(['capacity' => 4, 'is_active' => true]);
+        $large = Room::factory()->create(['capacity' => 12, 'is_active' => true]);
+        $inactive = Room::factory()->create(['capacity' => 16, 'is_active' => false]);
+
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson('/api/rooms?min_capacity=10&include_inactive=1&per_page=1')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $large->id)
+            ->assertJsonPath('meta.total', 1);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->getJson('/api/rooms?min_capacity=10&include_inactive=1&per_page=10')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $large->id)
+            ->assertJsonPath('data.1.id', $inactive->id);
+    }
 }

@@ -19,16 +19,27 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::enum(BookingStatus::class)],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
         $bookings = $request->user()
             ->bookings()
             ->with('room')
+            ->when(
+                isset($validated['status']),
+                fn ($query) => $query->where('status', $validated['status']),
+            )
             ->latest('starts_at')
-            ->get();
+            ->paginate((int) ($validated['per_page'] ?? 15))
+            ->withQueryString();
 
         return BookingResource::collection($bookings);
     }

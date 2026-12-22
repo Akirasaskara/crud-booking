@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Room;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -330,5 +331,50 @@ class BookingApiTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $first->id)
             ->assertJsonPath('data.1.id', $second->id);
+    }
+
+    public function test_database_seeder_is_idempotent_and_seeds_demo_bookings(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DatabaseSeeder::class);
+
+        $this->assertDatabaseCount('rooms', 3);
+        $this->assertDatabaseCount('users', 3);
+        $this->assertDatabaseCount('bookings', 6);
+    }
+
+    public function test_bookings_index_supports_status_filter_and_pagination(): void
+    {
+        $user = User::factory()->create();
+        $room = Room::factory()->create();
+
+        Booking::factory()->count(2)->create([
+            'room_id' => $room->id,
+            'user_id' => $user->id,
+            'status' => BookingStatus::Confirmed,
+        ]);
+
+        $cancelled = Booking::factory()->cancelled()->create([
+            'room_id' => $room->id,
+            'user_id' => $user->id,
+        ]);
+
+        Sanctum::actingAs($user);
+
+        $this->getJson('/api/bookings?status=cancelled&per_page=10')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $cancelled->id)
+            ->assertJsonPath('meta.total', 1);
+
+        $this->getJson('/api/bookings?per_page=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.last_page', 2);
+
+        $this->getJson('/api/bookings?status=invalid')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status']);
     }
 }
