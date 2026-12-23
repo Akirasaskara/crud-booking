@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Room;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\RoomPaginationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -183,5 +184,30 @@ class RoomApiTest extends TestCase
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $large->id)
             ->assertJsonPath('data.1.id', $inactive->id);
+    }
+
+    public function test_room_pagination_seeder_is_idempotent_and_supports_pagination_and_filters(): void
+    {
+        $this->seed(RoomPaginationSeeder::class);
+        $this->seed(RoomPaginationSeeder::class);
+
+        $this->assertDatabaseCount('rooms', 30);
+
+        Sanctum::actingAs(User::factory()->create());
+
+        // 25 active rooms total (5 inactive: 6, 12, 18, 24, 30)
+        $this->getJson('/api/rooms?per_page=10')
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.total', 25)
+            ->assertJsonPath('meta.last_page', 3);
+
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->getJson('/api/rooms?include_inactive=1&per_page=15')
+            ->assertOk()
+            ->assertJsonCount(15, 'data')
+            ->assertJsonPath('meta.total', 30)
+            ->assertJsonPath('meta.last_page', 2);
     }
 }

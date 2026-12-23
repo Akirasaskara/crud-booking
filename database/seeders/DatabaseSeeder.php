@@ -15,24 +15,28 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        Room::factory()->create([
-            'name' => 'Focus Room',
-            'capacity' => 4,
-            'hourly_rate_cents' => 15000,
-        ]);
+        $rooms = [
+            ['name' => 'Focus Room', 'capacity' => 4, 'hourly_rate_cents' => 15000],
+            ['name' => 'Team Room', 'capacity' => 10, 'hourly_rate_cents' => 30000],
+            ['name' => 'Boardroom', 'capacity' => 16, 'hourly_rate_cents' => 50000],
+        ];
 
-        Room::factory()->create([
-            'name' => 'Team Room',
-            'capacity' => 10,
-            'hourly_rate_cents' => 30000,
-        ]);
+        foreach ($rooms as $room) {
+            Room::query()->updateOrCreate(
+                ['name' => $room['name']],
+                [
+                    'capacity' => $room['capacity'],
+                    'hourly_rate_cents' => $room['hourly_rate_cents'],
+                    'opens_at' => '08:00:00',
+                    'closes_at' => '22:00:00',
+                    'is_active' => true,
+                ],
+            );
+        }
 
-        Room::factory()->create([
-            'name' => 'Boardroom',
-            'capacity' => 16,
-            'hourly_rate_cents' => 50000,
+        $this->call([
+            AuthUserSeeder::class,
+            BookingSeeder::class,
         ]);
-
-        $this->call(AuthUserSeeder::class);
     }
 }
