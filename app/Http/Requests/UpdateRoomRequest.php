@@ -13,6 +13,13 @@ class UpdateRoomRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('name'))) {
+            $this->merge(['name' => trim(strip_tags($this->input('name')))]);
+        }
+    }
+
     /**
      * @return array<string, array<int, string>>
      */

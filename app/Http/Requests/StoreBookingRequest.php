@@ -11,6 +11,14 @@ class StoreBookingRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('notes'))) {
+            $clean = trim(strip_tags($this->input('notes')));
+            $this->merge(['notes' => $clean === '' ? null : $clean]);
+        }
+    }
+
     /**
      * @return array<string, array<int, string>>
      */
