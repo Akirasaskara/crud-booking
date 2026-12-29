@@ -64,4 +64,15 @@ class SecurityHardeningTest extends TestCase
         ])->assertCreated()
             ->assertJsonPath('data.notes', 'Weekly sync');
     }
+
+    public function test_authenticated_api_endpoints_are_rate_limited(): void
+    {
+        Sanctum::actingAs(User::factory()->create());
+
+        for ($attempt = 0; $attempt < 60; $attempt++) {
+            $this->getJson('/api/me')->assertOk();
+        }
+
+        $this->getJson('/api/me')->assertTooManyRequests();
+    }
 }
