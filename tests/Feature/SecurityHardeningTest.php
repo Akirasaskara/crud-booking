@@ -75,4 +75,24 @@ class SecurityHardeningTest extends TestCase
 
         $this->getJson('/api/me')->assertTooManyRequests();
     }
+
+    public function test_logout_all_revokes_all_user_tokens(): void
+    {
+        $user = User::factory()->create();
+        $firstToken = $user->createToken('device-1')->plainTextToken;
+        $secondToken = $user->createToken('device-2')->plainTextToken;
+
+        $this->withToken($firstToken)
+            ->postJson('/api/logout-all')
+            ->assertOk()
+            ->assertJson(['message' => 'Logged out from all devices.']);
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        app('auth')->forgetGuards();
+
+        $this->withToken($secondToken)
+            ->getJson('/api/me')
+            ->assertUnauthorized();
+    }
 }

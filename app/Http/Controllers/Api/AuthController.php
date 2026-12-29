@@ -69,6 +69,15 @@ class AuthController extends Controller
         ]);
     }
 
+    public function logoutAll(Request $request): JsonResponse
+    {
+        $request->user()->tokens()->delete();
+
+        return response()->json([
+            'message' => 'Logged out from all devices.',
+        ]);
+    }
+
     /**
      * @return array<string, mixed>
      */
