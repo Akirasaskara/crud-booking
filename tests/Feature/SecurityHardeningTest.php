@@ -95,4 +95,16 @@ class SecurityHardeningTest extends TestCase
             ->getJson('/api/me')
             ->assertUnauthorized();
     }
+
+    public function test_expired_sanctum_token_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('expiring-device')->plainTextToken;
+
+        $this->travelTo(CarbonImmutable::now()->addMinutes((int) config('sanctum.expiration') + 1));
+
+        $this->withToken($token)
+            ->getJson('/api/me')
+            ->assertUnauthorized();
+    }
 }
